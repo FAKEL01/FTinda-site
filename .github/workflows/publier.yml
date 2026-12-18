@@ -1,0 +1,33 @@
+# Publie une version de FTinda : le script tool/publier-site.ps1 du dépôt
+# FTinda pousse une branche « publication/vX.Y.Z » contenant les fichiers et
+# notes.md ; ce flux en fait la Release « vX.Y.Z » (marquée la plus récente),
+# puis supprime la branche pour ne pas alourdir le dépôt.
+name: Publier
+
+on:
+  push:
+    branches: ['publication/**']
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Créer la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME#publication/}"
+          gh release delete "$tag" --yes --cleanup-tag -R "$GITHUB_REPOSITORY" 2>/dev/null || true
+          gh release create "$tag" fichiers/* \
+            -R "$GITHUB_REPOSITORY" \
+            --target main \
+            --title "FTinda ${tag#v}" \
+            --notes-file notes.md \
+            --latest
+      - name: Supprimer la branche de publication
+        if: always()
+        run: git push origin --delete "$GITHUB_REF_NAME"
